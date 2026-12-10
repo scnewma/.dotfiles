@@ -27,6 +27,8 @@ vim.keymap.set('n', '<Leader>wo', '<C-w>o' )
 vim.keymap.set('n', '<Leader>wt', '<C-w>t' )
 --   focus-bot-right
 vim.keymap.set('n', '<Leader>wb', '<C-w>b' )
+--   balance-windows
+vim.keymap.set('n', '<Leader>w=', '<C-w>=' )
 
 -- buffer management
 --   delete-buffer

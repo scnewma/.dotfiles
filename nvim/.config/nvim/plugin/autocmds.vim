@@ -11,12 +11,6 @@ augroup vim-toggle-list-option
     autocmd BufRead,BufNewFile *.go setlocal nolist
 augroup END
 
-" automatically rebalance windows on vim resize
-augroup vim-win-balance-resize
-    autocmd!
-    autocmd VimResized * :wincmd =
-augroup END
-
 " remember cursor position
 augroup vim-remember-cursor
     autocmd!
