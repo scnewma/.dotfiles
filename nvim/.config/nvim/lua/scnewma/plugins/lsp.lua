@@ -54,6 +54,7 @@ return {
                 },
                 gopls = {},
                 gleam = {},
+                expert = {},
                 sourcekit = {
                     cmd = { 'xcrun', 'sourcekit-lsp', '--default-workspace-type', 'buildServer' },
                     filetypes = { 'swift' },

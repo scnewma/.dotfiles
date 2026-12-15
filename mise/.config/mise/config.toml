@@ -34,6 +34,7 @@ lua-language-server = "latest"
 "npm:vscode-langservers-extracted" = "latest"
 "npm:yaml-language-server" = "latest"
 prettier = "latest"
+expert = "latest"
 
 [settings]
 idiomatic_version_file_enable_tools = []

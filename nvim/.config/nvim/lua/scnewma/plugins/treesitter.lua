@@ -92,8 +92,12 @@ return {
             local languages = {
                 'bash',
                 'c',
+                'cue',
                 'devicetree', -- .keymap files
                 'dockerfile',
+                'eex',
+                'elixir',
+                'heex',
                 'go',
                 'gomod',
                 'gotmpl',

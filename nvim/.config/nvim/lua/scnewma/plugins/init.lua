@@ -156,7 +156,6 @@ return {
     'jvirtanen/vim-hcl',
     'google/vim-jsonnet',
     'elixir-editors/vim-elixir',
-    'mhinz/vim-mix-format',
     'pangloss/vim-javascript',
     'maxmellon/vim-jsx-pretty',
     {
@@ -189,24 +188,31 @@ return {
     {
         "stevearc/conform.nvim",
         opts = {
-            format_on_save = {
-                timeout_ms = 500,
-                lsp_format = "fallback",
-            },
+            format_on_save = function(bufnr)
+                local slow = { elixir = true, eelixir = true, heex = true }
+                return {
+                    timeout_ms = slow[vim.bo[bufnr].filetype] and 3000 or 500,
+                    lsp_format = "fallback",
+                }
+            end,
             formatters_by_ft = {
-                javascript = { "prettier" },
-                javascriptreact = { "prettier" },
-                typescript = { "prettier" },
-                typescriptreact = { "prettier" },
+                javascript = { "oxfmt", "prettier", stop_after_first = true },
+                javascriptreact = { "oxfmt", "prettier", stop_after_first = true },
+                typescript = { "oxfmt", "prettier", stop_after_first = true },
+                typescriptreact = { "oxfmt", "prettier", stop_after_first = true },
                 json = { "prettier_json" },
                 jsonc = { "prettier_json" },
                 css = { "prettier" },
                 html = { "prettier" },
                 markdown = { "prettier" },
                 swift = { "swiftformat" },
+                elixir = { "mix" },
+                eelixir = { "mix" },
+                heex = { "mix" },
                 yaml = { "prettier" },
             },
             formatters = {
+                oxfmt = { require_cwd = true },
                 prettier_json = {
                     inherit = "prettier",
                     append_args = { "--tab-width", "2" },
