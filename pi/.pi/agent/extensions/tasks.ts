@@ -92,13 +92,30 @@ export function summary(tasks: Iterable<Task>) {
 	return `◎ ${parts.join(" · ")} still running · /tasks`;
 }
 
+type Store = {
+	tasks: Map<string, Task>;
+	nextId: number;
+	pi?: ExtensionAPI;
+	ui?: ExtensionContext;
+	queue: [string, boolean][];
+};
+
+// Lives on globalThis so running tasks survive /reload, which re-creates this extension.
+const shared = globalThis as Record<symbol, Store | undefined>;
+const STORE_KEY = Symbol.for("pi-tasks");
+const store: Store = shared[STORE_KEY] ?? {
+	tasks: new Map(),
+	nextId: 1,
+	queue: [],
+};
+shared[STORE_KEY] = store;
+
 export default function (pi: ExtensionAPI) {
-	const tasks = new Map<string, Task>();
+	const { tasks } = store;
 	const logDir = join(tmpdir(), "pi-tasks", String(process.pid));
-	let nextId = 1;
-	let ui: ExtensionContext | undefined;
 
 	const refresh = () => {
+		const ui = store.ui;
 		if (!ui?.hasUI) return;
 		const line = summary(tasks.values());
 		ui.ui.setWidget(
@@ -107,13 +124,15 @@ export default function (pi: ExtensionAPI) {
 		);
 	};
 
-	const tell = (content: string, wake: boolean) =>
-		pi.sendMessage(
+	const tell = (content: string, wake: boolean) => {
+		if (!store.pi) return void store.queue.push([content, wake]);
+		store.pi.sendMessage(
 			{ customType: "task", content, display: true },
 			wake
 				? { triggerTurn: true, deliverAs: "steer" }
 				: { deliverAs: "nextTurn" },
 		);
+	};
 
 	const kill = (t: Task, by: "agent" | "user") => {
 		if (t.endedAt) return;
@@ -152,7 +171,7 @@ export default function (pi: ExtensionAPI) {
 		cwd: string,
 	) => {
 		mkdirSync(logDir, { recursive: true });
-		const id = `t${nextId++}`;
+		const id = `t${store.nextId++}`;
 		const outputFile = join(logDir, `${id}.log`);
 		const log = createWriteStream(outputFile);
 		const proc = spawn("bash", ["-c", command], {
@@ -237,13 +256,21 @@ export default function (pi: ExtensionAPI) {
 	};
 
 	pi.on("session_start", (_e, ctx) => {
-		ui = ctx;
+		store.pi = pi;
+		store.ui = ctx;
+		for (const [content, wake] of store.queue.splice(0)) tell(content, wake);
+		refresh();
 	});
 
-	pi.on("session_shutdown", () => {
-		for (const t of tasks.values()) kill(t, "user");
-		tasks.clear();
-		refresh();
+	pi.on("session_shutdown", (event) => {
+		if (event.reason !== "reload") {
+			for (const t of tasks.values()) kill(t, "user");
+			tasks.clear();
+			store.queue.length = 0;
+			refresh();
+		}
+		store.pi = undefined;
+		store.ui = undefined;
 	});
 
 	pi.registerTool({
@@ -272,7 +299,6 @@ export default function (pi: ExtensionAPI) {
 			),
 		}),
 		async execute(_id, params, _signal, _onUpdate, ctx) {
-			ui = ctx;
 			const t = start(
 				params.command,
 				params.description,
