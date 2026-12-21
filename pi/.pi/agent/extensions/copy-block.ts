@@ -10,12 +10,26 @@ type Block = { lang: string; code: string };
 
 const FENCE =
 	/^ {0,3}(`{3,}|~{3,})([^\n]*)\n([\s\S]*?)\n {0,3}\1[`~]*[ \t]*$/gm;
+const TABLE =
+	/^.*\|.*\n {0,3}\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*(?:\n.*\|.*)*/gm;
 
 function extractBlocks(markdown: string): Block[] {
-	return [...markdown.matchAll(FENCE)].map((m) => ({
-		lang: m[2].trim().split(/\s+/)[0] ?? "",
-		code: m[3],
-	}));
+	const fences = [...markdown.matchAll(FENCE)];
+	const inFence = (i: number) =>
+		fences.some((f) => i >= f.index && i < f.index + f[0].length);
+	const tables = [...markdown.matchAll(TABLE)].filter(
+		(t) => t[0].split("\n")[1].includes("|") && !inFence(t.index),
+	);
+	return [
+		...fences.map((m) => ({
+			index: m.index,
+			lang: m[2].trim().split(/\s+/)[0] ?? "",
+			code: m[3],
+		})),
+		...tables.map((m) => ({ index: m.index, lang: "table", code: m[0] })),
+	]
+		.sort((a, b) => a.index - b.index)
+		.map(({ lang, code }) => ({ lang, code }));
 }
 
 function lastAssistantBlocks(ctx: ExtensionContext): Block[] {
@@ -42,7 +56,9 @@ function pickBlock(
 ): Promise<number | undefined> {
 	return ctx.ui.custom<number | undefined>((tui, theme, keybindings, done) => {
 		let selected = 0;
-		const highlighted = blocks.map((b) => highlightCode(b.code, b.lang));
+		const highlighted = blocks.map((b) =>
+			highlightCode(b.code, b.lang === "table" ? "markdown" : b.lang),
+		);
 		const border = (width: number) => theme.fg("border", "─".repeat(width));
 
 		return {
@@ -95,7 +111,7 @@ function pickBlock(
 async function copyBlock(args: string, ctx: ExtensionContext) {
 	const blocks = lastAssistantBlocks(ctx);
 	if (blocks.length === 0) {
-		ctx.ui.notify("No code blocks in recent messages", "warning");
+		ctx.ui.notify("No code blocks or tables in recent messages", "warning");
 		return;
 	}
 
@@ -123,7 +139,7 @@ async function copyBlock(args: string, ctx: ExtensionContext) {
 export default function (pi: ExtensionAPI) {
 	pi.registerCommand("copy-block", {
 		description:
-			"Copy a code block from the latest assistant message that has one",
+			"Copy a code block or table from the latest assistant message that has one",
 		handler: copyBlock,
 	});
 	pi.registerShortcut("ctrl+shift+x", {
