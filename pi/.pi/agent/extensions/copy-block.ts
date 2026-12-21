@@ -92,36 +92,42 @@ function pickBlock(
 	});
 }
 
+async function copyBlock(args: string, ctx: ExtensionContext) {
+	const blocks = lastAssistantBlocks(ctx);
+	if (blocks.length === 0) {
+		ctx.ui.notify("No code blocks in recent messages", "warning");
+		return;
+	}
+
+	let index = Number.parseInt(args.trim(), 10) - 1;
+	if (Number.isNaN(index) && blocks.length === 1) index = 0;
+	if (Number.isNaN(index)) {
+		const choice = await pickBlock(ctx, blocks);
+		if (choice === undefined) return;
+		index = choice;
+	}
+
+	const block = blocks[index];
+	if (!block) {
+		ctx.ui.notify(`No block ${index + 1} (have ${blocks.length})`, "error");
+		return;
+	}
+	try {
+		await copyToClipboard(block.code);
+		ctx.ui.notify(`Copied block ${index + 1}`, "info");
+	} catch (error) {
+		ctx.ui.notify(`Copy failed: ${error}`, "error");
+	}
+}
+
 export default function (pi: ExtensionAPI) {
 	pi.registerCommand("copy-block", {
 		description:
 			"Copy a code block from the latest assistant message that has one",
-		handler: async (args, ctx) => {
-			const blocks = lastAssistantBlocks(ctx);
-			if (blocks.length === 0) {
-				ctx.ui.notify("No code blocks in recent messages", "warning");
-				return;
-			}
-
-			let index = Number.parseInt(args.trim(), 10) - 1;
-			if (Number.isNaN(index) && blocks.length === 1) index = 0;
-			if (Number.isNaN(index)) {
-				const choice = await pickBlock(ctx, blocks);
-				if (choice === undefined) return;
-				index = choice;
-			}
-
-			const block = blocks[index];
-			if (!block) {
-				ctx.ui.notify(`No block ${index + 1} (have ${blocks.length})`, "error");
-				return;
-			}
-			try {
-				await copyToClipboard(block.code);
-				ctx.ui.notify(`Copied block ${index + 1}`, "info");
-			} catch (error) {
-				ctx.ui.notify(`Copy failed: ${error}`, "error");
-			}
-		},
+		handler: copyBlock,
+	});
+	pi.registerShortcut("ctrl+shift+x", {
+		description: "Copy a code block",
+		handler: (ctx) => copyBlock("", ctx),
 	});
 }
