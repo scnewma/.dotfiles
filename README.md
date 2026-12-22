@@ -50,7 +50,27 @@ Base MacOS settings:
 ~/.dotfiles/.macos
 ```
 
-After generating a keypair:
+## 1Password SSH agent on macOS
+
+In 1Password, open **Settings → Developer** and enable **Use the SSH agent**.
+Add this block at the end of `~/.ssh/config`. No Fish configuration or socket
+symlink is needed.
+
+```sshconfig
+Host *
+    IdentityAgent "~/Library/Group Containers/2BUA8C4S2C.com.1password/t/agent.sock"
+```
+
+To select a specific key, save its public key from 1Password as
+`~/.ssh/id_ed25519.pub`. Keep the private key in 1Password. Add these lines
+inside the relevant `Host` block above `Host *`:
+
+```sshconfig
+    IdentityFile ~/.ssh/id_ed25519.pub
+    IdentitiesOnly yes
+```
+
+Switch the dotfiles remote to SSH:
 
 ```
 git remote set-url origin git@github.com:scnewma/.dotfiles.git
