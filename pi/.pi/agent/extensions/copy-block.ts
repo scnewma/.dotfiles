@@ -12,13 +12,20 @@ const FENCE =
 	/^ {0,3}(`{3,}|~{3,})([^\n]*)\n([\s\S]*?)\n {0,3}\1[`~]*[ \t]*$/gm;
 const TABLE =
 	/^.*\|.*\n {0,3}\|?[ \t]*:?-+:?[ \t]*(?:\|[ \t]*:?-+:?[ \t]*)*\|?[ \t]*(?:\n.*\|.*)*/gm;
+const QUOTE = /^ {0,3}>.*(?:\n {0,3}>.*)*/gm;
 
 function extractBlocks(markdown: string): Block[] {
 	const fences = [...markdown.matchAll(FENCE)];
-	const inFence = (i: number) =>
-		fences.some((f) => i >= f.index && i < f.index + f[0].length);
+	const inside = (ms: RegExpExecArray[], i: number) =>
+		ms.some((m) => i >= m.index && i < m.index + m[0].length);
+	const quotes = [...markdown.matchAll(QUOTE)].filter(
+		(q) => !inside(fences, q.index),
+	);
 	const tables = [...markdown.matchAll(TABLE)].filter(
-		(t) => t[0].split("\n")[1].includes("|") && !inFence(t.index),
+		(t) =>
+			t[0].split("\n")[1].includes("|") &&
+			!inside(fences, t.index) &&
+			!inside(quotes, t.index),
 	);
 	return [
 		...fences.map((m) => ({
@@ -27,6 +34,11 @@ function extractBlocks(markdown: string): Block[] {
 			code: m[3],
 		})),
 		...tables.map((m) => ({ index: m.index, lang: "table", code: m[0] })),
+		...quotes.map((m) => ({
+			index: m.index,
+			lang: "quote",
+			code: m[0].replace(/^ {0,3}> ?/gm, ""),
+		})),
 	]
 		.sort((a, b) => a.index - b.index)
 		.map(({ lang, code }) => ({ lang, code }));
@@ -57,7 +69,10 @@ function pickBlock(
 	return ctx.ui.custom<number | undefined>((tui, theme, keybindings, done) => {
 		let selected = 0;
 		const highlighted = blocks.map((b) =>
-			highlightCode(b.code, b.lang === "table" ? "markdown" : b.lang),
+			highlightCode(
+				b.code,
+				b.lang === "table" || b.lang === "quote" ? "markdown" : b.lang,
+			),
 		);
 		const border = (width: number) => theme.fg("border", "─".repeat(width));
 
@@ -111,7 +126,10 @@ function pickBlock(
 async function copyBlock(args: string, ctx: ExtensionContext) {
 	const blocks = lastAssistantBlocks(ctx);
 	if (blocks.length === 0) {
-		ctx.ui.notify("No code blocks or tables in recent messages", "warning");
+		ctx.ui.notify(
+			"No code blocks, tables or quotes in recent messages",
+			"warning",
+		);
 		return;
 	}
 
@@ -139,7 +157,7 @@ async function copyBlock(args: string, ctx: ExtensionContext) {
 export default function (pi: ExtensionAPI) {
 	pi.registerCommand("copy-block", {
 		description:
-			"Copy a code block or table from the latest assistant message that has one",
+			"Copy a code block, table or block quote from the latest assistant message that has one",
 		handler: copyBlock,
 	});
 	pi.registerShortcut("ctrl+shift+x", {
