@@ -35,6 +35,7 @@ lua-language-server = "latest"
 "npm:yaml-language-server" = "latest"
 prettier = "latest"
 expert = "latest"
+"npm:@openai/codex" = "latest"
 
 [settings]
 idiomatic_version_file_enable_tools = []
